@@ -5,152 +5,194 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>My AI Video Generator</title>
-
 <style>
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  font-family: Arial, sans-serif;
-  background: #10101c;
-  color: white;
-  padding: 25px 16px;
-}
-
-header {
-  text-align: center;
-  padding: 25px 0;
-}
-
-header h1 {
-  color: #9b8cff;
-  font-size: 29px;
-}
-
-header p {
-  color: #aaa;
-}
-
-.container {
-  max-width: 550px;
-  margin: 20px auto;
-  background: #1c1c2c;
-  padding: 22px;
-  border-radius: 16px;
-}
-
-label {
-  display: block;
-  margin: 18px 0 9px;
-  font-weight: bold;
-}
-
-textarea, select {
-  width: 100%;
-  padding: 14px;
-  border: 1px solid #44445c;
-  border-radius: 9px;
-  background: #111120;
-  color: white;
-  font-size: 15px;
-}
-
-textarea {
-  height: 125px;
-  resize: vertical;
-}
-
-button {
-  width: 100%;
-  margin-top: 22px;
-  padding: 15px;
-  border: none;
-  border-radius: 9px;
-  background: #795cff;
-  color: white;
-  font-size: 17px;
-  font-weight: bold;
-}
-
-#message {
-  color: #b5a8ff;
-  text-align: center;
-  margin-top: 18px;
-}
-
-footer {
-  text-align: center;
-  color: #777;
-  margin-top: 35px;
-  font-size: 13px;
-}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 16px;background:#10101c;color:white;font-family:Arial}
+header{text-align:center;padding:20px}
+h1{color:#9b8cff}
+.container{max-width:550px;margin:20px auto;background:#1c1c2c;padding:22px;border-radius:16px}
+label{display:block;margin:18px 0 9px;font-weight:bold}
+textarea,select,input{width:100%;padding:13px;border-radius:9px;background:#111120;color:white;border:1px solid #44445c}
+textarea{height:120px}
+button{width:100%;padding:15px;margin-top:22px;border:0;border-radius:9px;background:#795cff;color:white;font-size:17px;font-weight:bold}
+button:disabled{opacity:.6}
+#message{color:#b5a8ff;text-align:center;overflow-wrap:anywhere}
+video{width:100%;margin-top:18px}
+.hidden{display:none}
 </style>
 </head>
-
 <body>
-
 <header>
-  <h1>AI Video Studio</h1>
-  <p>Turn your imagination into videos.</p>
+<h1>AI Video Studio</h1>
+<p>Turn your imagination into videos.</p>
 </header>
 
 <div class="container">
+<h2>Create Your Video</h2>
 
-  <h2>Create Your Video</h2>
+<label>Generation Mode</label>
+<select id="mode">
+<option value="text">Text-to-Video</option>
+<option value="image">Image-to-Video</option>
+</select>
 
-  <label for="prompt">Describe your video</label>
+<label>Describe your video</label>
+<textarea id="prompt" placeholder="A cute 3D cartoon puppy running in a magical forest..."></textarea>
 
-  <textarea id="prompt"
-  placeholder="Example: A cute 3D cartoon puppy running in a magical forest..."></textarea>
-
-  <label for="style">Video Style</label>
-
-  <select id="style">
-    <option>3D Cartoon</option>
-    <option>Realistic</option>
-    <option>Anime</option>
-    <option>Cinematic</option>
-  </select>
-
-  <label for="duration">Video Duration</label>
-
-  <select id="duration">
-    <option>5 Seconds</option>
-    <option>8 Seconds</option>
-    <option>10 Seconds</option>
-  </select>
-
-  <button onclick="generateVideo()">
-    Generate Video
-  </button>
-
-  <p id="message">
-    Your AI video studio is ready!
-  </p>
-
+<div id="imageBox" class="hidden">
+<label>Upload Image</label>
+<input id="imageFile" type="file" accept="image/*">
 </div>
 
-<footer>
-  My AI Video Generator | Built by Me
-</footer>
+<label>Video Style</label>
+<select id="style">
+<option>3D Cartoon</option>
+<option>Realistic</option>
+<option>Anime</option>
+<option>Cinematic</option>
+</select>
 
-<script>
-function generateVideo() {
-  const prompt = document.getElementById("prompt").value;
+<label>Number of Scenes</label>
+<select id="scenes">
+<option value="1">1 Scene</option>
+<option value="2">2 Scenes</option>
+<option value="3">3 Scenes</option>
+<option value="4">4 Scenes</option>
+</select>
 
-  if (!prompt.trim()) {
-    document.getElementById("message").innerText =
-      "Please describe your video first!";
+<label>Seconds per Scene</label>
+<select id="seconds">
+<option value="3">3 Seconds</option>
+<option value="5" selected>5 Seconds</option>
+</select>
+
+<label>Resolution</label>
+<select id="resolution">
+<option value="384">384 (Faster)</option>
+<option value="512">512</option>
+</select>
+
+<label>Aspect Ratio</label>
+<select id="ratio">
+<option>16:9</option>
+<option>9:16</option>
+<option>1:1</option>
+<option>4:3</option>
+<option>3:4</option>
+</select>
+
+<button id="generate">Generate Video</button>
+<p id="message">Your AI studio is ready!</p>
+<video id="result" controls playsinline class="hidden"></video>
+</div>
+
+<script type="module">
+import { Client, handle_file } from
+"https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js";
+
+const SPACE = "FrameAI4687/Omni-Video-Factory";
+
+const mode = document.getElementById("mode");
+const imageBox = document.getElementById("imageBox");
+const button = document.getElementById("generate");
+const message = document.getElementById("message");
+const video = document.getElementById("result");
+
+let clientPromise;
+
+mode.addEventListener("change", () => {
+  imageBox.classList.toggle("hidden", mode.value !== "image");
+});
+
+button.addEventListener("click", async () => {
+  const prompt = document.getElementById("prompt").value.trim();
+  const image = document.getElementById("imageFile").files[0];
+
+  if (!prompt) {
+    message.textContent = "Please enter a video prompt.";
     return;
   }
 
-  document.getElementById("message").innerText =
-    "Your studio is ready. AI video generation API will be connected in the next step!";
-}
-</script>
+  if (mode.value === "image" && !image) {
+    message.textContent = "Please upload an image first.";
+    return;
+  }
 
+  button.disabled = true;
+  video.classList.add("hidden");
+  message.textContent = "Connecting to AI... Please wait.";
+
+  try {
+    if (!clientPromise) {
+      clientPromise = Client.connect(SPACE);
+    }
+
+    const app = await clientPromise;
+
+    const fullPrompt =
+      document.getElementById("style").value + " style. " + prompt;
+
+    const count = Number(document.getElementById("scenes").value);
+    const seconds = Number(document.getElementById("seconds").value);
+    const resolution = Number(document.getElementById("resolution").value);
+    const ratio = document.getElementById("ratio").value;
+
+    const common = {
+      scene_count: count,
+      seconds_per_scene: seconds,
+      resolution: resolution,
+      base_prompt: fullPrompt,
+      s1: fullPrompt,
+      s2: fullPrompt,
+      s3: fullPrompt,
+      s4: fullPrompt
+    };
+
+    let response;
+
+    if (mode.value === "text") {
+      message.textContent = "Generating your video...";
+      response = await app.predict("/_submit_t2v", {
+        ...common,
+        aspect_ratio: ratio
+      });
+    } else {
+      message.textContent = "Uploading image and generating video...";
+      response = await app.predict("/_submit_i2v", {
+        ...common,
+        image_file: handle_file(image)
+      });
+    }
+
+    const data = response.data || [];
+    let videoFile = null;
+
+    for (const item of data) {
+      if (item && item.video) {
+        videoFile = item.video;
+        break;
+      }
+    }
+
+    if (videoFile && (videoFile.url || videoFile.path)) {
+      video.src = videoFile.url || videoFile.path;
+      video.classList.remove("hidden");
+      message.textContent = "Video generated! Enjoy!";
+    } else {
+      message.textContent =
+        "Request completed, but no video link was found. Response: " +
+        JSON.stringify(data).slice(0, 500);
+    }
+
+  } catch (error) {
+    message.textContent =
+      "Error: " + (error.message || error) +
+      ". The free AI server may be busy. Please try again later.";
+    clientPromise = null;
+  } finally {
+    button.disabled = false;
+  }
+});
+</script>
 </body>
 </html>
-
